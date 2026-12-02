@@ -23,6 +23,8 @@ concurrency:
 
 jobs:
   deploy:
+    # The fork must not publish to the upstream project's docs.librecorsa.org Worker.
+    if: github.repository == 'librecorsa/librecorsa'
     runs-on: ubuntu-latest
     defaults:
       run:
