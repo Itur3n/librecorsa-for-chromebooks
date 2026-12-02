@@ -215,6 +215,16 @@ The physics is checked against data, not just tuned by feel, and the evidence is
 
 ---
 
+## Chromebook performance
+
+On ChromeOS, a new player starts with a Chromebook-friendly graphics profile: Low quality, 80% render resolution, a 30 fps cap and automatic quality adjustment down to 60%. Existing Chromebook saves are migrated to that profile once; after that, graphics choices made in Settings are respected. This reduces GPU load on integrated graphics while leaving the vehicle physics and handling unchanged.
+
+The game is keyboard-ready by default. Use **W / ↑** to accelerate, **S / ↓** to brake and **A / D** or the arrow keys to steer. **E / Q** shift gears, although automatic gearing is enabled by default.
+
+Performance still varies by Chromebook model, so close other heavy tabs and keep the game in the foreground if frames become uneven. Lower the render resolution further in **Settings → Display → Graphics** if needed.
+
+---
+
 ## Controls
 
 | Input | Action |
