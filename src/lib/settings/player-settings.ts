@@ -496,7 +496,7 @@ export const DEFAULT_GRAPHICS_SETTINGS: GraphicsSettings = {
 // ChromeOS reports "CrOS" in Chrome's user agent, including on Chromebook laptops without touch screens.
 const CHROMEBOOK_GRAPHICS_MIGRATION_KEY = "bugesera.chromebook-graphics-v1";
 function isChromeOSDevice(): boolean {
-  return typeof navigator !== "undefined" && /\\bCrOS\\b/i.test(navigator.userAgent);
+  return typeof navigator !== "undefined" && /\bCrOS\b/i.test(navigator.userAgent);
 }
 
 /**
