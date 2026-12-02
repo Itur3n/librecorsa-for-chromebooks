@@ -49,6 +49,8 @@ jobs:
         run: go vet ./... && go test -race ./...
 
   cloudflare:
+    # This fork must never deploy to the upstream project's librecorsa.org infrastructure.
+    if: github.repository == 'librecorsa/librecorsa'
     runs-on: ubuntu-latest
     needs: test
     environment:
@@ -127,6 +129,8 @@ jobs:
           npx wrangler deploy -c cloudflare/www/wrangler.jsonc
 
   redirect:
+    # The upstream GitHub Pages redirect belongs only to the upstream repository.
+    if: github.repository == 'librecorsa/librecorsa'
     runs-on: ubuntu-latest
     needs: cloudflare
     permissions:
