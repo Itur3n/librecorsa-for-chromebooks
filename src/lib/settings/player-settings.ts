@@ -493,25 +493,29 @@ export const DEFAULT_GRAPHICS_SETTINGS: GraphicsSettings = {
   sharpen: false,
 };
 
+// ChromeOS reports "CrOS" in Chrome's user agent, including on Chromebook laptops without touch screens.
+const CHROMEBOOK_GRAPHICS_MIGRATION_KEY = "bugesera.chromebook-graphics-v1";
+function isChromeOSDevice(): boolean {
+  return typeof navigator !== "undefined" && /\\bCrOS\\b/i.test(navigator.userAgent);
+}
+
 /**
- * The graphics a player starts on until they pick their own: on a touch screen (phones and tablets) Medium (no bloom,
- * no MSAA, fewer trees, sharpening on) with automatic quality on, elsewhere High with it off. It asks the device, so
- * call it in the browser (on the server it is DEFAULT_GRAPHICS_SETTINGS); a saved choice always wins over it.
- *
- * Automatic quality is off on desktops: their GPUs don't slow down with heat the way a phone's do, their players pick
- * a preset on purpose, and a desktop's stutters mostly come from stalls (shader compiles, uploads, Firefox's startup)
- * that a lower resolution doesn't cure. A laptop that struggles can switch it on.
- *
- * The frame rate is the screen's everywhere: 60 fps feels better while a phone is cool, and the step-down handles the
- * heat; 30 fps is the player's choice for long sessions.
+ * The graphics a player starts on until they pick their own. Chromebooks start on Low at 80% render scale, capped at
+ * 30 fps, with adaptive quality enabled down to 60%; this keeps the GPU workload predictable on integrated graphics.
+ * Touch screens (phones and tablets) start on Medium, and other devices on High. A saved choice wins after the
+ * one-time Chromebook migration below.
  */
 export function defaultGraphicsSettings(): GraphicsSettings {
+  const chromebook = isChromeOSDevice();
   const touch = mobileClassGpu();
   return {
     ...DEFAULT_GRAPHICS_SETTINGS,
-    quality: touch ? "medium" : DEFAULT_GRAPHICS_SETTINGS.quality,
-    autoQuality: touch,
-    sharpen: touch,
+    quality: chromebook ? "low" : touch ? "medium" : DEFAULT_GRAPHICS_SETTINGS.quality,
+    renderScale: chromebook ? 0.8 : DEFAULT_GRAPHICS_SETTINGS.renderScale,
+    autoQuality: chromebook || touch,
+    autoQualityMinScale: chromebook ? 0.6 : RENDER_SCALE_FLOOR,
+    fpsCap: chromebook ? 30 : DEFAULT_GRAPHICS_SETTINGS.fpsCap,
+    sharpen: touch && !chromebook,
   };
 }
 
@@ -1098,6 +1102,13 @@ export function loadPlayerSettings(): PlayerSettings {
       if (migrated) {
         localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(json));
       }
+    }
+    // Existing Chromebook saves may have been created on a desktop-class device and defaulted to High. Migrate
+    // them once to Chromebook-friendly graphics, then leave later player choices alone.
+    if (isChromeOSDevice() && localStorage.getItem(CHROMEBOOK_GRAPHICS_MIGRATION_KEY) !== "1") {
+      settings = { ...settings, graphics: defaultGraphicsSettings() };
+      localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings));
+      localStorage.setItem(CHROMEBOOK_GRAPHICS_MIGRATION_KEY, "1");
     }
     // Only after the migrated settings are stored (a failed write above skips it); nothing to migrate otherwise
     if (!polarityV2) localStorage.setItem(FFB_POLARITY_V2_KEY, "1");
