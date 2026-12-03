@@ -82,14 +82,17 @@ export const TrackGate: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    registerAssetCache();
-    // Before the simulator reads the settings
-    const notice = applySafeStart();
-    if (notice) setSafeStartNotice(notice);
-    // The installed mod packages' circuits and cars join the lists first: a stored choice may name one of them
-    void loadMods()
-      .catch((err) => console.error("Mod loading failed:", err))
-      .then(() => select(loadStoredTrackId()));
+    // Before the first circuit/car download, let the service worker take control so this first visit is cached too.
+    // If service workers are unavailable, registration fails open and the game still loads normally.
+    void registerAssetCache().then(() => {
+      // Before the simulator reads the settings
+      const notice = applySafeStart();
+      if (notice) setSafeStartNotice(notice);
+      // The installed mod packages' circuits and cars join the lists first: a stored choice may name one of them
+      return loadMods()
+        .catch((err) => console.error("Mod loading failed:", err))
+        .then(() => select(loadStoredTrackId()));
+    });
   }, [select]);
 
   useEffect(() => {
