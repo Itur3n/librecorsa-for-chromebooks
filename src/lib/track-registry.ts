@@ -7,7 +7,6 @@
 import trackIndex from "../../public/tracks/index.json";
 import { text as tx } from "@/lib/text";
 import { withBasePath } from "@/lib/base-path";
-import { trackListed } from "@/lib/hosted-content";
 import { DEFAULT_TRACK_ID, setActiveTrack, type RawTrackJson } from "@/lib/track-data";
 import { TIME_OF_DAY_PRESETS, type TimeOfDayId } from "@/lib/sim/weather";
 import { resolveModTrackUrls } from "@/lib/mods/mod-urls";
