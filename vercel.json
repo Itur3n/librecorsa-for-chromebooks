@@ -3,5 +3,18 @@
   "framework": null,
   "buildCommand": "npm run build",
   "outputDirectory": "out",
-  "cleanUrls": true
+  "cleanUrls": true,
+  "env": {
+    "NEXT_PUBLIC_HOSTED_CONTENT": "1"
+  },
+  "rewrites": [
+    {
+      "source": "/cars/:path*",
+      "destination": "https://librecorsa.org/cars/:path*"
+    },
+    {
+      "source": "/tracks/:path*",
+      "destination": "https://librecorsa.org/tracks/:path*"
+    }
+  ]
 }
