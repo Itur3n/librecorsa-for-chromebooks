@@ -3403,6 +3403,16 @@ export class DriveSession {
             if (stop()) return;
             const part = new Set(run);
             const hidden = drawn.filter((o) => !part.has(o));
+            // Even on a gentle Chromebook start, compile every visible scene material, not only the meshes
+            // inside the starting camera frustum. Otherwise the first corner reveals new materials and causes
+            // shader compilation hitches just as the race begins.
+            const culled: { object: THREE.Object3D; wasCulled: boolean }[] = [];
+            for (const o of run) {
+              if (o.frustumCulled) {
+                culled.push({ object: o, wasCulled: true });
+                o.frustumCulled = false;
+              }
+            }
             for (const o of hidden) o.visible = false;
             const prevTarget = renderer.getRenderTarget();
             try {
@@ -3411,6 +3421,7 @@ export class DriveSession {
             } finally {
               renderer.setRenderTarget(prevTarget);
               for (const o of hidden) o.visible = true;
+              for (const item of culled) item.object.frustumCulled = item.wasCulled;
             }
             await gpuFinished(gl);
           }
