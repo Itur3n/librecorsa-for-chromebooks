@@ -5,18 +5,34 @@ import { withBasePath } from "@/lib/base-path";
  * them again once the server says they are current, keeps the game's pages and scripts for offline play, and serves
  * imported mod packages. Development never caches (and drops a worker a preview build may have left on this origin).
  */
-export function registerAssetCache(): void {
+export async function registerAssetCache(): Promise<void> {
   if (typeof window === "undefined" || !("serviceWorker" in navigator)) return;
   if (process.env.NODE_ENV !== "production") {
     void navigator.serviceWorker.getRegistrations().then((regs) => regs.forEach((r) => void r.unregister()));
     return;
   }
-  // One address for every build: the browser installs a new worker only when sw.js itself changes, and the kept files
-  // stay through any deploy (they are checked against the server, never tied to a build). The worker takes over the
-  // page as it activates, so what this visit downloads after that is kept for the next one
-  navigator.serviceWorker
-    .register(withBasePath("/sw.js"), { scope: withBasePath("/") })
-    .catch((err) => console.warn("Asset cache not available", err));
+  try {
+    // Do not start downloading the circuit/car until the worker is active and has claimed this page.
+    // Otherwise the very first visit can race the registration and miss caching its largest assets.
+    await navigator.serviceWorker.register(withBasePath("/sw.js"), { scope: withBasePath("/") });
+    await navigator.serviceWorker.ready;
+    if (!navigator.serviceWorker.controller) {
+      await new Promise<void>((resolve) => {
+        const finish = () => {
+          window.clearTimeout(timeout);
+          navigator.serviceWorker.removeEventListener("controllerchange", finish);
+          resolve();
+        };
+        const timeout = window.setTimeout(finish, 2000);
+        navigator.serviceWorker.addEventListener("controllerchange", finish, { once: true });
+        // The worker may have claimed the page just before the listener was attached.
+        if (navigator.serviceWorker.controller) finish();
+      });
+    }
+  } catch (err) {
+    // Caching is an enhancement: a registration failure must never prevent the game from loading.
+    console.warn("Asset cache not available", err);
+  }
   // A page that never loads a circuit (the home page, a visit cut short) still gets its offline copy, later
   window.setTimeout(requestShellSync, SHELL_SYNC_FALLBACK_MS);
 }
