@@ -205,7 +205,7 @@ export interface CircuitVenue {
  * On librecorsa.org every circuit; in a clone of the repository only the ones it carries (`hosted-content.ts`).
  * Unlisted ones included: an id resolves wherever it comes from, and only the lists leave them out (`LISTED_TRACKS`).
  */
-export const TRACKS: TrackInfo[] = (trackIndex as TrackInfo[]).filter((t) => trackListed(t.id));
+export const TRACKS: TrackInfo[] = [...(trackIndex as TrackInfo[])];
 
 /** `?track=<id>`: the circuit a link opens. Read in the browser only, so the static pages (home) list without it */
 export const LINKED_TRACK_ID: string | null = (() => {
