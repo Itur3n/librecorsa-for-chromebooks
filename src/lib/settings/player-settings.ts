@@ -496,16 +496,16 @@ export const DEFAULT_GRAPHICS_SETTINGS: GraphicsSettings = {
 // ChromeOS reports "CrOS" in Chrome's user agent, including on Chromebook laptops without touch screens.
 const CHROMEBOOK_GRAPHICS_MIGRATION_KEY = "bugesera.chromebook-graphics-v2";
 const PREVIOUS_CHROMEBOOK_GRAPHICS_MIGRATION_KEY = "bugesera.chromebook-graphics-v1";
-const CHROMEBOOK_FRAME_PACING_MIGRATION_KEY = "bugesera.chromebook-frame-pacing-v3";
+const CHROMEBOOK_FRAME_PACING_MIGRATION_KEY = "bugesera.chromebook-frame-pacing-v4";
 function isChromeOSDevice(): boolean {
   return typeof navigator !== "undefined" && /\bCrOS\b/i.test(navigator.userAgent);
 }
 
 /**
- * The graphics a player starts on until they pick their own. Chromebooks start on Low at 70% render scale, with
- * adaptive quality enabled down to 60% and no artificial frame-rate cap. Letting the browser present each available
- * display frame avoids making a capable Chromebook feel locked to 30 fps; adaptive quality reduces GPU load if needed.
- * Touch screens (phones and tablets) start on Medium, and other devices on High. A saved choice wins after migration.
+ * The graphics a player starts on until they pick their own. Chromebooks start on Low at 50% render scale, capped at
+ * 30 drawn fps, with adaptive quality enabled. The low render scale reduces GPU work; FramePacer spaces draws evenly
+ * while simulation and input continue on every animation frame. Touch screens (phones and tablets) start on Medium,
+ * and other devices on High. A saved choice wins after migration.
  */
 export function defaultGraphicsSettings(): GraphicsSettings {
   const chromebook = isChromeOSDevice();
@@ -513,11 +513,11 @@ export function defaultGraphicsSettings(): GraphicsSettings {
   return {
     ...DEFAULT_GRAPHICS_SETTINGS,
     quality: chromebook ? "low" : touch ? "medium" : DEFAULT_GRAPHICS_SETTINGS.quality,
-    renderScale: chromebook ? 0.7 : DEFAULT_GRAPHICS_SETTINGS.renderScale,
+    renderScale: chromebook ? 0.5 : DEFAULT_GRAPHICS_SETTINGS.renderScale,
     autoQuality: chromebook || touch,
     autoQualityMinScale: chromebook ? 0.6 : RENDER_SCALE_FLOOR,
-    // Do not cap Chromebooks at 30 fps: use the display's available refresh rate for smoother motion.
-    fpsCap: DEFAULT_GRAPHICS_SETTINGS.fpsCap,
+    // Cap drawing at 30 fps; FramePacer spaces frames evenly without slowing simulation or input.
+    fpsCap: chromebook ? 30 : DEFAULT_GRAPHICS_SETTINGS.fpsCap,
     sharpen: touch && !chromebook,
   };
 }
@@ -1126,21 +1126,21 @@ export function loadPlayerSettings(): PlayerSettings {
       }
       localStorage.setItem(CHROMEBOOK_GRAPHICS_MIGRATION_KEY, "1");
     }
-    // Previous Chromebook defaults deliberately capped drawing at 30 fps. Lift that cap only when the graphics
-    // still match the untouched preset; preserve any frame-rate choice the player made themselves.
+    // Bring untouched Chromebook defaults to the stable 30 fps / 50% render-scale preset. Recognize both
+    // the former 30 fps preset and the temporary uncapped preset; never overwrite a player's custom graphics.
     if (isChromeOSDevice() && localStorage.getItem(CHROMEBOOK_FRAME_PACING_MIGRATION_KEY) !== "1") {
       const g = settings.graphics;
       const untouchedChromebookPreset =
         g.quality === "low" &&
-        g.renderScale === 0.7 &&
+        (g.renderScale === 0.7 || g.renderScale === 0.5) &&
         g.autoQuality &&
         g.autoQualityMinScale === 0.6 &&
-        g.fpsCap === 30 &&
+        (g.fpsCap === 30 || g.fpsCap === 0) &&
         !g.sharpLow &&
         !g.sharpen &&
         !g.driverBody;
       if (untouchedChromebookPreset) {
-        settings = { ...settings, graphics: { ...g, fpsCap: 0 } };
+        settings = { ...settings, graphics: { ...g, renderScale: 0.5, fpsCap: 30 } };
         localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings));
       }
       localStorage.setItem(CHROMEBOOK_FRAME_PACING_MIGRATION_KEY, "1");
