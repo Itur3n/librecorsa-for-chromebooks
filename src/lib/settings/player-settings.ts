@@ -494,13 +494,14 @@ export const DEFAULT_GRAPHICS_SETTINGS: GraphicsSettings = {
 };
 
 // ChromeOS reports "CrOS" in Chrome's user agent, including on Chromebook laptops without touch screens.
-const CHROMEBOOK_GRAPHICS_MIGRATION_KEY = "bugesera.chromebook-graphics-v1";
+const CHROMEBOOK_GRAPHICS_MIGRATION_KEY = "bugesera.chromebook-graphics-v2";
+const PREVIOUS_CHROMEBOOK_GRAPHICS_MIGRATION_KEY = "bugesera.chromebook-graphics-v1";
 function isChromeOSDevice(): boolean {
   return typeof navigator !== "undefined" && /\bCrOS\b/i.test(navigator.userAgent);
 }
 
 /**
- * The graphics a player starts on until they pick their own. Chromebooks start on Low at 80% render scale, capped at
+ * The graphics a player starts on until they pick their own. Chromebooks start on Low at 70% render scale, capped at
  * 30 fps, with adaptive quality enabled down to 60%; this keeps the GPU workload predictable on integrated graphics.
  * Touch screens (phones and tablets) start on Medium, and other devices on High. A saved choice wins after the
  * one-time Chromebook migration below.
@@ -511,7 +512,7 @@ export function defaultGraphicsSettings(): GraphicsSettings {
   return {
     ...DEFAULT_GRAPHICS_SETTINGS,
     quality: chromebook ? "low" : touch ? "medium" : DEFAULT_GRAPHICS_SETTINGS.quality,
-    renderScale: chromebook ? 0.8 : DEFAULT_GRAPHICS_SETTINGS.renderScale,
+    renderScale: chromebook ? 0.7 : DEFAULT_GRAPHICS_SETTINGS.renderScale,
     autoQuality: chromebook || touch,
     autoQualityMinScale: chromebook ? 0.6 : RENDER_SCALE_FLOOR,
     fpsCap: chromebook ? 30 : DEFAULT_GRAPHICS_SETTINGS.fpsCap,
@@ -1103,11 +1104,24 @@ export function loadPlayerSettings(): PlayerSettings {
         localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(json));
       }
     }
-    // Existing Chromebook saves may have been created on a desktop-class device and defaulted to High. Migrate
-    // them once to Chromebook-friendly graphics, then leave later player choices alone.
+    // Existing Chromebook saves may have been created on a desktop-class device. Migrate an untouched old Chromebook
+    // profile (80% Low, adaptive quality, 30 fps) to the lighter 70% default. If the player changed graphics after the
+    // previous migration, keep their choice. A Chromebook that has never been migrated gets the current safe default.
     if (isChromeOSDevice() && localStorage.getItem(CHROMEBOOK_GRAPHICS_MIGRATION_KEY) !== "1") {
-      settings = { ...settings, graphics: defaultGraphicsSettings() };
-      localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings));
+      const previousMigrationDone = localStorage.getItem(PREVIOUS_CHROMEBOOK_GRAPHICS_MIGRATION_KEY) === "1";
+      const g = settings.graphics;
+      const stillOnPreviousDefault =
+        g.quality === "low" &&
+        g.renderScale === 0.8 &&
+        g.autoQuality &&
+        g.autoQualityMinScale === 0.6 &&
+        g.fpsCap === 30 &&
+        !g.sharpLow &&
+        !g.sharpen;
+      if (!previousMigrationDone || stillOnPreviousDefault) {
+        settings = { ...settings, graphics: defaultGraphicsSettings() };
+        localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings));
+      }
       localStorage.setItem(CHROMEBOOK_GRAPHICS_MIGRATION_KEY, "1");
     }
     // Only after the migrated settings are stored (a failed write above skips it); nothing to migrate otherwise
