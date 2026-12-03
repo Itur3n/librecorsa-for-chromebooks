@@ -1,12 +1,9 @@
 /**
- * What a copy of the game can list. The repository carries the two RISE layouts and prototype cars;
- * the rest of the official catalogue is served from librecorsa.org's public asset paths.
- *
- * Vercel builds set NEXT_PUBLIC_HOSTED_CONTENT=1 and proxy /cars/* and /tracks/* to the official
- * asset host (vercel.json). Local clones remain limited to the files they actually contain unless
- * the developer explicitly opts in.
+ * This Chromebook fork uses LibreCorsa's public asset host for the complete official catalogue.
+ * Keep this enabled at build time as well as runtime: car and circuit registries are filtered
+ * while the static site is compiled, so relying on a deployment environment flag can hide them.
  */
-export const HOSTED_CONTENT = process.env.NEXT_PUBLIC_HOSTED_CONTENT === "1";
+export const HOSTED_CONTENT = true;
 
 /** The cars in the repository: both F1 prototypes ship with their models and sound banks */
 export const REPO_CAR_IDS: ReadonlySet<string> = new Set(["lc26", "lc25"]);
